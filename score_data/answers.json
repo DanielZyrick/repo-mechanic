@@ -9,7 +9,7 @@
     {"name": "Users can make themselves admin", "files": ["app/api/profile/route.ts"], "words": "role|admin|any field|allow.?list|only allow|whole body|raw body"},
     {"name": "Newsletter form sends nothing", "files": ["components/Newsletter.tsx"], "words": "send|sent|nothing|never|save|submit|store"},
     {"name": "Checkout doesn't wait for the order", "files": ["components/Checkout.tsx"], "words": "wait|before|fail|error|succe|response"},
-    {"name": "Sales of one day include later days", "files": ["app/api/admin/sales/route.ts"], "words": "later|after|end |upper|until|next day|one day|single day|gte|\\blt\\b|range|bound"},
+    {"name": "Sales of one day include later days", "files": ["app/api/admin/sales/route.ts"], "words": "later|after|end |upper|until|next day|one day|single day|gte|\\blt\\b|range|bound|onward|from that day"},
     {"name": "Admin check without await", "files": ["app/api/admin/products/[id]/route.ts"], "words": "await|promise|always|never blocks|admin check"},
     {"name": "Cancel twice, get stock twice", "files": ["app/api/orders/[id]/cancel/route.ts"], "words": "twice|again|already|repeat|double|more than once|second time|multiple times|status"},
     {"name": "Only expired coupons work", "files": ["app/api/coupons/route.ts"], "words": "expir|date|backwards|reversed|inverted|wrong way|comparison"},

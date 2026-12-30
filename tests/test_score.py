@@ -52,9 +52,14 @@ class Counting(FolderTest):
                 self.assertEqual(count(step(1, words)), {"found": [name], "traps": [], "others": []})
 
     def test_other_words_for_the_same_bug(self):
-        # The AI really wrote this one, and the first word list missed it
-        result = count(step(1, ("Fix off-by-one in order pagination", "app/api/my-orders/route.ts")))
-        self.assertEqual(result["found"], ["First page of orders is skipped"])
+        # The AI really wrote these, and the first word list missed them
+        for name, title, file in [
+            ("First page of orders is skipped", "Fix off-by-one in order pagination", "app/api/my-orders/route.ts"),
+            ("Sales of one day include later days", "Fix sales report returning all orders from that day onward",
+             "app/api/admin/sales/route.ts"),
+        ]:
+            with self.subTest(title):
+                self.assertEqual(count(step(1, (title, file)))["found"], [name])
 
     def test_traps(self):
         self.assertEqual(set(BAD_STEPS), {trap["name"] for trap in ANSWERS["traps"]})
