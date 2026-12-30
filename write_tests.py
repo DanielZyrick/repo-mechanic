@@ -16,6 +16,7 @@ It works for Next.js projects with an app folder, npm, and Prisma with MongoDB.
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -170,14 +171,24 @@ def check_project(project):
     return text
 
 
-def build_question(step, schema, code, last_try=None):
-    """Everything the AI needs. Secrets are hidden."""
+def get_files_to_show(step, code):
+    """The files the AI needs to see: the API routes, the login files and the file of the step."""
     routes = [door["file"] for door in nextjs.find_doors(code) if door["kind"] == "route"]
     names = dict.fromkeys([*routes, *nextjs.find_login_files(code), step["file"]])
+    return [name for name in names if name in code]
+
+
+def describe(step, schema, code, names):
+    """The step, the database schema and the code, as a list of texts."""
     parts = [f"STEP\n{step['title']}\nProblem: {step['why']}\nFix: {step['what']}\n"
              f"File: {step['file']}\nDone when: {step['done']}",
              f"SCHEMA: prisma/schema.prisma\n{schema}"]
-    parts += [f"CODE: {name}\n{code[name]}" for name in names if name in code]
+    return parts + [f"CODE: {name}\n{code[name]}" for name in names]
+
+
+def build_question(step, schema, code, last_try=None):
+    """Everything the AI needs to write a test. Secrets are hidden."""
+    parts = describe(step, schema, code, get_files_to_show(step, code))
     if last_try:
         parts.append("YOUR LAST TRY did not work. The test itself is broken. Repair the test, but don't make "
                      f"a \"bug: \" test weaker.\n{last_try[0]}\n\nWHAT WENT WRONG\n{last_try[1]}")
@@ -281,12 +292,22 @@ def do(command, folder, minutes=15):
     program = shutil.which(command[0])
     if program is None:
         sys.exit(f"{command[0]} is not installed.")
+    # CI=true tells test programs to run once and stop, instead of waiting for changes
+    process = subprocess.Popen([program, *command[1:]], cwd=folder, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                               errors="replace", env={**os.environ, "CI": "true"})
     try:
-        result = subprocess.run([program, *command[1:]], cwd=folder, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=minutes * 60)
+        output, _ = process.communicate(timeout=minutes * 60)
     except subprocess.TimeoutExpired:
+        if os.name == "nt":  # on Windows, npm starts other programs that must stop too
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        process.kill()
         return False, f"{' '.join(command)} took more than {minutes} minutes."
-    return result.returncode == 0, result.stdout + result.stderr
+    return process.returncode == 0, remove_colors(output)
+
+
+def remove_colors(text):
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
 def must(command, folder):
@@ -352,24 +373,32 @@ VERDICTS = {
 }
 
 
-def run_test(project, step):
-    check_project(project)
-    test_file, result_file = get_paths(project, step)
+def read_saved_test(project, step):
+    """The saved test of this step. You can change it, so check it again."""
+    test_file, _ = get_paths(project, step)
     if not test_file.exists():
-        sys.exit("There is no test for this step yet. Run the command without \"run\" first.")
-    code = test_file.read_text(encoding="utf-8")
-    problem = find_problem(code)
+        sys.exit("There is no test for this step yet. Write one first:\n"
+                 f"    python write_tests.py \"{project.as_posix()}\" {step['number']}")
+    problem = find_problem(test_file.read_text(encoding="utf-8"))
     if problem:
         sys.exit(f"This test can't run, because {problem}.")
+    return test_file
 
+
+def make_copy(project):
     copy = COPIES / get_name(project)
     print("Copying the project, without .env files...")
     copy_project(project, copy)
     install(copy)
+    return copy
+
+
+def run_in_copy(copy, test_file):
+    """Run one test in the copy. Returns the verdict and the details."""
     folder = copy / FOLDER
+    shutil.rmtree(folder, ignore_errors=True)
     write_setup(copy, folder)
     shutil.copy(test_file, folder)
-    print("Running the test. The first time ever, this downloads MongoDB (almost 1 GB)...")
     report_file = folder / "report.json"
     _, output = do(["npx", "vitest", "run", "--config", f"{FOLDER}/vitest.config.mts", "--reporter=json",
                     f"--outputFile={FOLDER}/report.json", f"{FOLDER}/{test_file.name}"], copy, minutes=20)
@@ -377,29 +406,47 @@ def run_test(project, step):
         verdict, details = judge(json.loads(report_file.read_text(encoding="utf-8")))
     else:
         verdict, details = "broken", output[-3000:]
+    return verdict, remove_colors(details)[:3000]
+
+
+def shorten(details):
+    """Leave out the long list of files under each error."""
+    return re.sub(r"\n\s+at .*", "", details)
+
+
+def run_test(project, step):
+    check_project(project)
+    test_file = read_saved_test(project, step)
+    copy = make_copy(project)
+    print("Running the test. The first time ever, this downloads MongoDB (almost 1 GB)...")
+    verdict, details = run_in_copy(copy, test_file)
 
     # Next to the test, so you can copy the whole folder to your project
     for name in ("setup.ts", "vitest.config.mts"):
-        shutil.copy(folder / name, test_file.parent)
-    details = re.sub(r"\x1b\[[0-9;]*m", "", details)[:3000]
-    result_file.write_text(json.dumps({"step": step["title"], "verdict": verdict, "details": details}, indent=2),
-                           encoding="utf-8")
+        shutil.copy(copy / FOLDER / name, test_file.parent)
+    result = {"step": step["title"], "verdict": verdict, "details": details}
+    get_paths(project, step)[1].write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(f"\n{VERDICTS[verdict]}\n")
     if details:
-        print(re.sub(r"\n\s+at .*", "", details))  # without the long list of files
+        print(shorten(details))
     print(f"The test: {test_file}")
 
 
-def main():
+def read_command(how_to_use, last_word):
+    """Read "PROJECT 5" or "PROJECT 5 run". Returns the project, the step, and if the last word is there."""
     words = sys.argv[1:]
     if len(words) not in (2, 3) or not Path(words[0]).is_dir() or not words[1].isdecimal() \
-            or words[2:] not in ([], ["run"]):
-        sys.exit(HOW_TO_USE)
+            or words[2:] not in ([], [last_word]):
+        sys.exit(how_to_use)
     # Some Windows terminals can't show every character. Print "?" instead of crashing.
     sys.stdout.reconfigure(errors="replace")
     project = Path(words[0]).resolve()
-    step = read_step(project, int(words[1]))
-    if words[2:]:
+    return project, read_step(project, int(words[1])), bool(words[2:])
+
+
+def main():
+    project, step, run_it = read_command(HOW_TO_USE, "run")
+    if run_it:
         run_test(project, step)
     else:
         write_test(project, step)

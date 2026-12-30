@@ -10,6 +10,7 @@ score_data/last_runs/
 # Tests for the scanned projects, and the copies they run in
 new_tests/
 test_copies/
+new_fixes/
 README_DRAFT.md
 
 # My private notes, with the known problems in my test project
