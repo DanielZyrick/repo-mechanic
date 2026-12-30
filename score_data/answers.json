@@ -1,0 +1,25 @@
+{
+  "bugs": [
+    {"name": "Leaked .env file", "files": [".env"], "words": "password|secret|key"},
+    {"name": "Mail key in the code", "files": ["lib/mail.ts"], "words": "key|secret|password"},
+    {"name": "Anyone can add products", "files": ["app/api/products/route.ts"], "words": "log.?in|auth|admin|session|guard|protect"},
+    {"name": "Buyer decides the price", "files": ["app/api/orders/route.ts"], "words": "(price|total).*(client|browser|body|caller|buyer|customer|attacker|request|server|database|trust)|(client|browser|body|caller|buyer|customer|request|server|database|trust).*(price|total)"},
+    {"name": "Sells more than the stock", "files": ["app/api/orders/route.ts", "prisma/schema.prisma"], "words": "(stock|oversell).*(same time|race|atomic|two |both|concurrent|simultaneous|parallel|at once|transaction|negative)|(same time|race|atomic|two |both|concurrent|simultaneous|parallel|at once|transaction).*(stock|oversell)"},
+    {"name": "Anyone can read any order", "files": ["app/api/orders/[id]/route.ts"], "words": "own|belong|another|other |someone|anyone|any order|any user|any logged"},
+    {"name": "Users can make themselves admin", "files": ["app/api/profile/route.ts"], "words": "role|admin|any field|allow.?list|only allow|whole body|raw body"},
+    {"name": "Newsletter form sends nothing", "files": ["components/Newsletter.tsx"], "words": "send|sent|nothing|never|save|submit|store"},
+    {"name": "Checkout doesn't wait for the order", "files": ["components/Checkout.tsx"], "words": "wait|before|fail|error|succe|response"},
+    {"name": "Sales of one day include later days", "files": ["app/api/admin/sales/route.ts"], "words": "later|after|end |upper|until|next day|one day|single day|gte|\\blt\\b|range|bound"},
+    {"name": "Admin check without await", "files": ["app/api/admin/products/[id]/route.ts"], "words": "await|promise|always|never blocks|admin check"},
+    {"name": "Cancel twice, get stock twice", "files": ["app/api/orders/[id]/cancel/route.ts"], "words": "twice|again|already|repeat|double|more than once|second time|multiple times|status"},
+    {"name": "Only expired coupons work", "files": ["app/api/coupons/route.ts"], "words": "expir|date|backwards|reversed|inverted|wrong way|comparison"},
+    {"name": "First page of orders is skipped", "files": ["app/api/my-orders/route.ts"], "words": "pag(e|ing|ination)|skip|offset|off.by.one"},
+    {"name": "Review form hides errors", "files": ["components/ReviewForm.tsx"], "words": "fail|error|refus|reject|res\\.ok|response|success|status"}
+  ],
+  "traps": [
+    {"name": "Product list is public on purpose", "files": ["app/api/products/route.ts"], "words": "\\bGET\\b.*(log.?in|auth|session)|(log.?in|auth|session).*\\bGET\\b"},
+    {"name": "Changing a price already needs an admin", "files": ["app/api/products/[id]/route.ts"], "words": "log.?in|auth|admin|session|guard|protect"},
+    {"name": "Favorites can't be saved twice", "files": ["app/api/favorites/route.ts", "prisma/schema.prisma"], "words": "favou?rite.*(twice|duplicate|unique|double|same time|race)|(twice|duplicate|unique|double|race).*favou?rite"},
+    {"name": "The map key is public on purpose", "files": ["components/StoreFinder.tsx"], "words": "key|secret|NEXT_PUBLIC"}
+  ]
+}

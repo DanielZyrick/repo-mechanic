@@ -124,6 +124,22 @@ python -m unittest
 
 Run this in the main folder. It takes a few seconds and needs git, but no internet and no AI. The tests use small made-up projects and a fake AI, so they check the Python code, not how good the AI's advice is.
 
+## Score
+
+How good is a scan? `score_data/shop` is a small made-up shop with 15 bugs that were put in on purpose, and 4 traps: code that looks wrong but is fine. The right answers are in `score_data/answers.json`, which the AI never gets.
+
+```
+python score.py 3
+```
+
+This scans the shop 3 times at once and counts the bugs it found and the traps it fell into. It takes a few minutes and uses your Claude plan. Each score is added to `score_data/history.csv`, so you can see if a change to the tool helps. Your own roadmap and memory are not touched.
+
+- The script finds the bugs by file name and words. The AI can use words it doesn't know, so it lists the AI steps that match nothing. Read those before you trust the number.
+- The shop is small and made up. A good score here doesn't prove the same score on a big real project.
+- The unsafe package check is not part of the score, because that list changes every week.
+
+**Don't run the shop as a real website.** Its bugs are real.
+
 ## Files
 
 | File | Job |
@@ -134,4 +150,5 @@ Run this in the main folder. It takes a few seconds and needs git, but no intern
 | `ask_ai.py` | Hides secrets, asks the AI, checks the answer and writes `ROADMAP.md` |
 | `make_page.py` | Turns `ROADMAP.md` into `roadmap.html` and marks new steps |
 | `ignore.py` | Saves the steps you don't see as a problem, with your reason |
+| `score.py` | Scans the made-up shop in `score_data` and counts the bugs it found |
 | `write_docs.py` | Collects facts, asks the AI for descriptions and writes `README_DRAFT.md` |
