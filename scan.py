@@ -80,7 +80,7 @@ def describe_hidden_packages(project, hidden):
     lock = json.loads((project / "package-lock.json").read_text(encoding="utf-8")).get("packages")
     why = "Your packages use them, not you directly."
     if lock:
-        live = [name for name, info in hidden.items()
+        live = [f"{name} ({info['severity']})" for name, info in hidden.items()
                 if any(not lock.get(place, {}).get("dev") for place in info["nodes"])]
         why += f" Used by the live app: {', '.join(live) or 'none'}."
         if len(live) < len(hidden):

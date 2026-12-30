@@ -63,7 +63,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 | Found by | Problems |
 |---|---|
 | Scanner | `.env` files saved in git, unsafe npm packages, API routes and Server Actions with no login check, passwords in code, copied files, missing tests or README, leftover `console.log` |
-| AI | Logic problems in the API routes, login files and Prisma schema, such as double booking |
+| AI | Logic problems in the API routes, login files, forms and Prisma schema, such as double booking |
 
 ## Why you don't have to trust the AI blindly
 
@@ -76,7 +76,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 
 - The tool never changes your project.
 - It checks whether `.env` is in git by name only. It doesn't open it.
-- `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files and `prisma/schema.prisma` to Claude.
+- `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files, files with forms or API calls, and `prisma/schema.prisma` to Claude.
 - `write_docs.py` sends the pages, components, API routes, Server Actions and `prisma/schema.prisma` to Claude.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
 - `findings.json` and `ROADMAP.md` describe weak spots in your project. Don't publish them before the problems are fixed.

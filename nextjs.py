@@ -157,6 +157,13 @@ def find_login_files(files):
             and (pattern.search(name) or MIDDLEWARE.search(name))]
 
 
+def find_service_files(files):
+    """Files with a form, or that call an API or another service, like a contact page."""
+    pattern = re.compile(r"<form\b|\bonSubmit=|\bfetch\s*\(|\baxios\s*[.(]")
+    return [name for name, original in files.items() if not TEST_FILE.search(name)
+            and pattern.search(remove_comments(original))]
+
+
 def not_checked(project, files):
     """Be honest about what we could not understand. No news is not good news."""
     if not is_nextjs(project):

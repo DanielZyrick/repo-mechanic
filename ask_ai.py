@@ -33,6 +33,7 @@ Choose the 10 most useful steps (fewer if there are not 10 real ones).
   with an empty "findings" list. For every route that changes data, ask yourself:
   What if two people call it at the same time? What if the same request is sent twice?
   What if the caller lies? Which rules does the database itself enforce?
+  For every form: does it really send something? Does the user see it when sending fails?
 - Only report what the code you see proves. Don't guess about files you can't see.
 - Real logic problems matter more than small cleanups.
 - Packages that belong together must stay on matching versions.
@@ -84,9 +85,10 @@ def hide_secrets(text):
 
 
 def get_files_to_send(project):
-    """API routes, Server Actions, login files and the schema: where most logic problems live."""
+    """API routes, Server Actions, logins, forms and the schema: where most logic problems live."""
     code = get_code_files(project)
-    wanted = {door["file"] for door in nextjs.find_doors(code)} | set(nextjs.find_login_files(code))
+    wanted = {door["file"] for door in nextjs.find_doors(code)}
+    wanted.update(nextjs.find_login_files(code), nextjs.find_service_files(code))
     files = {name: text for name, text in code.items() if name in wanted}
     schema = project / "prisma" / "schema.prisma"
     if schema.exists():
@@ -236,6 +238,9 @@ def main():
         sys.exit("git gave no file list. Is this a git project?")
 
     files = get_files_to_send(project)
+    not_checked = scan["not_checked"]
+    if not files:
+        not_checked = not_checked + ["Logic problems: the AI got no code, only the scanner's findings"]
     material, hidden = hide_secrets(build_material(findings, file_names, files))
     print(f"Sending {len(findings)} findings and {len(files)} files to Claude:")
     for name in files:
@@ -256,7 +261,7 @@ def main():
 
     steps = put_in_order(good)[:10]
     output = HERE / "ROADMAP.md"
-    output.write_text(write_roadmap(project.name, steps, findings, scan["not_checked"]),
+    output.write_text(write_roadmap(project.name, steps, findings, not_checked),
                       encoding="utf-8")
     print(f"\n{len(steps)} steps saved in {output.name}")
 
