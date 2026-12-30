@@ -101,6 +101,14 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - A problem can get a **New** sign by mistake if the AI links it to another file than before.
 - An empty result means "no known problems found". It doesn't mean the project is secure.
 
+## Tests
+
+```
+python -m unittest
+```
+
+Run this in the main folder. It takes a few seconds and needs git, but no internet and no AI. The tests use small made-up projects and a fake AI, so they check the Python code, not how good the AI's advice is.
+
 ## Files
 
 | File | Job |
