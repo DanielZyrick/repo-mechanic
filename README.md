@@ -1,0 +1,87 @@
+# Roadmap tool
+
+One command that scans a JavaScript or TypeScript project, asks AI to rank the problems, and writes a step-by-step `ROADMAP.md`.
+
+**The idea:** normal code finds the facts, AI ranks and explains them, and Python checks the AI's answer before saving it.
+
+```
+your project (read only)
+      |
+   scan.py    ->  findings.json    finds problems, no AI
+      |
+   ask_ai.py  ->  ROADMAP.md       AI ranks them, Python checks the answer
+```
+
+`main.py` runs both.
+
+## Example step
+
+Shortened, from a bus booking app:
+
+> **Prevent double-booking of the same seat**
+>
+> - **What to do:** Add a unique compound index on (schedId, seatNumber) in the Ticket model.
+> - **Why:** Two users can book the same seat at the same time.
+> - **File:** `prisma/schema.prisma`
+> - **Done when:** Sending two identical POST requests at the same time results in one success and one error.
+> - **Impact:** high | **Effort:** medium
+> - **Found by:** AI only, **please check**
+
+## How to run it
+
+You need:
+
+- Python 3 (tested with 3.13). There are no Python packages to install.
+- Git and npm
+- [Claude Code](https://claude.com/claude-code), installed and logged in. No API key is needed, but each run counts toward your Claude usage.
+
+The project you scan must use git. The package check also needs a `package-lock.json`.
+
+```
+python main.py C:/path/to/your/project
+```
+
+It takes about one to two minutes. The results are saved in this folder, not in your project. Each run replaces the old `findings.json` and `ROADMAP.md`.
+
+You can also run the steps one at a time:
+
+```
+python scan.py C:/path/to/your/project
+python ask_ai.py C:/path/to/your/project
+```
+
+## What it looks for
+
+| Found by | Problems |
+|---|---|
+| Scanner | `.env` files saved in git, unsafe npm packages, API routes with no login check, passwords in code, copied files, missing tests or README, leftover `console.log` |
+| AI | Logic problems in the API routes, login files and Prisma schema, such as double booking |
+
+## Why you don't have to trust the AI blindly
+
+- A step is removed if its file isn't in the project or if parts are missing.
+- A step with no scanner finding behind it is marked **please check**.
+- Python sorts the steps, not the AI: security first, then big impact, then small effort. If a step needs another one, that one comes first.
+- The AI runs with its built-in tools turned off, so it can't open or change your files.
+
+## Privacy
+
+- The tool never changes your project.
+- It checks whether `.env` is in git by name only. It doesn't open it.
+- It sends the findings, the list of file names, the API routes, the login files and `prisma/schema.prisma` to Claude.
+- Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
+- `findings.json` and `ROADMAP.md` describe weak spots in your project. Don't publish them before the problems are fixed.
+
+## Limits
+
+- The logic check fits Next.js projects best, because it looks for API `route` files and a Prisma schema.
+- The AI can be wrong, and its wording and order change a little between runs.
+- An empty result means "no known problems found". It doesn't mean the project is secure.
+
+## Files
+
+| File | Job |
+|---|---|
+| `main.py` | Runs everything with one command |
+| `scan.py` | Finds the problems and saves `findings.json` |
+| `ask_ai.py` | Hides secrets, asks the AI, checks the answer and writes `ROADMAP.md` |

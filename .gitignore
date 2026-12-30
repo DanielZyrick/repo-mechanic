@@ -1,0 +1,13 @@
+# Results: they describe open security problems in the scanned project
+findings.json
+ROADMAP.md
+
+# My private notes, with the known problems in my test project
+CLAUDE.md
+
+# Secrets
+.env
+.env.*
+
+# Made by Python
+__pycache__/
