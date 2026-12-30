@@ -9,7 +9,7 @@ your project (read only)
       |
    scan.py    ->  findings.json    finds problems, no AI
       |
-   ask_ai.py  ->  ROADMAP.md       AI ranks them, Python checks the answer
+   ask_ai.py  ->  ROADMAP.md       AI ranks them, a second AI call looks for mistakes, Python checks both
 ```
 
 `main.py` runs both. `write_docs.py` is separate and writes the README draft.
@@ -41,7 +41,7 @@ The project you scan must use git. The package check also needs a `package-lock.
 python main.py C:/path/to/your/project
 ```
 
-It takes about one to two minutes. The results are saved in this folder, not in your project. Each run replaces the old `findings.json` and `ROADMAP.md`.
+It takes about two to four minutes and asks Claude twice. The results are saved in this folder, not in your project. Each run replaces the old `findings.json` and `ROADMAP.md`.
 
 You can also run the steps one at a time:
 
@@ -69,7 +69,9 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 
 - A step is removed if its file isn't in the project or if parts are missing.
 - A step with no scanner finding behind it is marked **please check**.
-- Python sorts the steps, not the AI: security first, then big impact, then small effort. If a step needs another one, that one comes first.
+- A second AI call tries to prove each step wrong. It can correct a step or remove a false alarm. Every correction and removal is shown in the roadmap with the reason.
+- The second AI can't remove a problem the scanner found. It can only add its doubt.
+- Python sorts the steps, not the AI: security first, then big impact, then small effort. If a step needs another one, that one comes first. Fixing the login always comes before adding login checks.
 - The AI runs with its built-in tools turned off, so it can't open or change your files.
 
 ## Privacy
@@ -87,7 +89,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - Login checks are found by common names, like `getServerSession`, `auth()` or `requireAdmin()`. A check with an unusual name is missed, so a route can be reported by mistake.
 - It can't tell which routes your `middleware.ts` or `proxy.ts` protects, so it asks you to check them.
 - The unsafe package check only works with npm, and the only database schema it reads is Prisma.
-- The AI can be wrong, and its wording and order change a little between runs.
+- The AI can be wrong, even after the second check, and its wording and order change a little between runs.
 - An empty result means "no known problems found". It doesn't mean the project is secure.
 
 ## Files
