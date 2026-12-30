@@ -75,6 +75,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - A step is removed if its file isn't in the project or if parts are missing.
 - A step with no scanner finding behind it is marked **please check**.
 - A second AI call tries to prove each step wrong. It can correct a step or remove a false alarm. Every correction and removal is shown in the roadmap with the reason.
+- The AI doesn't find the same problems every time. So its steps are remembered in `memory.json`, and the second AI checks them again on the next run. A step never disappears without a word: it is kept, joined with a new step about the same problem, or listed as gone with the reason.
 - The second AI can't remove a problem the scanner found. It can only add its doubt.
 - The step for a leaked `.env` file is written by Python, because the right advice is always the same.
 - Python sorts the steps, not the AI: security first, then big impact, then small effort. If a step needs another one, that one comes first. Fixing the login always comes before adding login checks.
@@ -87,7 +88,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files, files with forms or API calls, and `prisma/schema.prisma` to Claude.
 - `write_docs.py` sends the pages, components, API routes, Server Actions and `prisma/schema.prisma` to Claude.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
-- `findings.json`, `ROADMAP.md` and `roadmap.html` describe weak spots in your project. Don't publish them before the problems are fixed.
+- `findings.json`, `ROADMAP.md`, `roadmap.html` and `memory.json` describe weak spots in your project. Don't publish them before the problems are fixed.
 
 ## Limits
 
