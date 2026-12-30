@@ -70,10 +70,13 @@ def read_roadmap(text):
     project = re.search(r"^# Roadmap for (.+)$", text, re.M)
     if not project:
         sys.exit("ROADMAP.md looks different than expected. Run main.py again.")
-    steps, lists = [], []
+    steps, lists, later = [], [], False
     for part in re.split(r"^## ", text, flags=re.M)[1:]:
         title, _, body = part.partition("\n")
         numbered = re.match(r"(\d+)\. (.+)", title)
+        if title.startswith("More steps, for later"):
+            later = True  # every step after this heading can wait
+            continue
         if not numbered:
             lists.append((title.strip(), re.findall(r"^- (.+)$", body, re.M), body))
             continue
@@ -81,7 +84,7 @@ def read_roadmap(text):
         fields = dict(re.findall(r"^- \*\*([^:*]+):\*\* (.+)$", body, re.M))
         impact, _, effort = fields.get("Impact", "").partition(" | **Effort:** ")
         steps.append({
-            "number": int(numbered[1]), "title": numbered[2],
+            "number": int(numbered[1]), "title": numbered[2], "later": later,
             "what": fields.get("What to do", ""), "why": fields.get("Why", ""),
             "file": fields.get("File", "").strip("`"), "done": fields.get("Done when", ""),
             "impact": impact, "effort": effort,
@@ -204,7 +207,7 @@ def make_step(step, is_new, is_open):
 def make_page(project, steps, lists, new, date):
     if steps:
         title = f"{project} roadmap"
-        facts = [(len(steps), "steps to do"),
+        facts = [(len(steps), "steps"),
                  (sum(step["impact"] == "high" for step in steps), "high impact"),
                  (sum(step["effort"] == "low" for step in steps), "low effort"),
                  (sum("please check" in step["source"] for step in steps), "to double-check")]
@@ -214,6 +217,12 @@ def make_page(project, steps, lists, new, date):
     else:
         title, facts = f"No known problems found in {project}", []
         intro = "That doesn't prove the project is secure."
+    # Two groups: what to do first, and what can wait
+    drawn = "\n".join(make_step(step, step["number"] in new, place == 0)
+                      for place, step in enumerate(steps) if not step["later"])
+    waiting = "\n".join(make_step(step, step["number"] in new, False) for step in steps if step["later"])
+    if waiting:
+        drawn += f'</div><h2 class="group">For later</h2><div class="steps">{waiting}'
     numbers = "".join(f"<li><b>{number}</b>{words}</li>" for number, words in facts)
     others = "".join(f"<section><h2>{to_html(name)}</h2><ul>{''.join(f'<li>{to_html(item)}</li>' for item in items)}</ul></section>"
                      for name, items, _ in lists if items)
@@ -221,8 +230,7 @@ def make_page(project, steps, lists, new, date):
             .replace("{{title}}", escape(title)).replace("{{intro}}", intro).replace("{{date}}", date)
             .replace("{{facts}}", f'<ul class="facts">{numbers}</ul>' if facts else "")
             .replace("{{button}}", '<button id="all" type="button">Expand all</button>' if steps else "")
-            .replace("{{steps}}", "\n".join(make_step(step, step["number"] in new, place == 0)
-                                            for place, step in enumerate(steps)))
+            .replace("{{steps}}", drawn)
             .replace("{{others}}", f'<div class="others">{others}</div>' if others else ""))
 
 
@@ -267,6 +275,7 @@ h3{font-size:14px;font-weight:600;margin:0 0 4px}.story h3{margin:0;font-weight:
 .text{display:grid;gap:20px 36px;margin-top:24px}.text p{margin:0;font-size:15px;overflow-wrap:anywhere;max-width:68ch}
 .extra{list-style:none;margin:22px 0 0;padding:0;font-size:14px;color:var(--soft)}.extra b{font-weight:500;color:var(--ink)}
 .others{display:grid;gap:28px 48px;margin-top:48px}.others h2{font-weight:600;margin-bottom:8px}.others ul{margin:0;padding-left:18px;font-size:15px}.others li{margin-bottom:6px;overflow-wrap:anywhere}
+.group{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:48px 0 0}
 .foot{margin:48px 0 0;font-size:14px;color:var(--soft)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(min-width:860px){.text{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){summary{grid-template-columns:24px minmax(0,1fr);gap:4px 12px;padding-inline:0}.levels{grid-column:2;width:auto;display:flex;flex-wrap:wrap;gap:4px 20px}.body{padding:4px 0 28px}

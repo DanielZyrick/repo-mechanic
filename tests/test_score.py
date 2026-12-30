@@ -80,7 +80,7 @@ class Counting(FolderTest):
         words = GOOD_STEPS["Users can make themselves admin"]
         self.assertEqual(len(count(later=[step(11, words)])["found"]), 1)
         line = f"- [high] {words[0]} (`{words[1]}`)"
-        for heading, bugs in (("More from the AI, for later", 1), ("Also found, for later", 1),
+        for heading, bugs in (("Also found, for later", 1),
                               ("Removed by the second check", 0), ("Gone since an earlier scan", 0),
                               ("Ignored by you", 0)):
             with self.subTest(heading):

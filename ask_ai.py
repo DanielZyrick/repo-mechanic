@@ -429,12 +429,16 @@ def write_roadmap(project_name, steps, findings, not_checked, removed=(), later=
              "Steps marked **please check** were found only by the AI, so they may be wrong.", ""]
     if not steps:
         lines += ["No known problems found.", ""]
+    first_later = len(steps) + 1
+    steps = [*steps, *later]
     # The AI's step numbers changed when we sorted, so look up the new ones
     new_number = {step["number"]: place for place, step in enumerate(steps, start=1)}
     steps = [{**step, **{field: fix_numbers(step[field], new_number)
                          for field in ("title", "what", "why", "done", "note") if field in step}}
              for step in steps]
     for number, step in enumerate(steps, start=1):
+        if number == first_later:
+            lines += ["## More steps, for later", "", f"Do the first {len(steps) - len(later)} steps first.", ""]
         first = sorted(new_number[n] for n in set(step["needs"]) if n in new_number and new_number[n] < number)
         if step["findings"]:
             source = "scanner: " + "; ".join(findings[n - 1]["title"] for n in step["findings"])
@@ -460,11 +464,6 @@ def write_roadmap(project_name, steps, findings, not_checked, removed=(), later=
     if left:
         lines += ["## Also found, for later", ""]
         lines += [f"- [{item['level']}] {item['title']} (`{item['where']}`)" for item in left] + [""]
-    ai_later = [step for step in later if not step["findings"]]
-    if ai_later:
-        lines += ["## More from the AI, for later", "", "Only the AI found these, so **please check**:", ""]
-        lines += [f"- [{step['impact']}] {fix_numbers(step['title'], new_number)} (`{step['file']}`)"
-                  for step in ai_later] + [""]
     gone = [item for item in removed if item.get("earlier")]
     not_real = [item for item in removed if not item.get("earlier")]
     for heading, intro, items in (
@@ -567,8 +566,8 @@ def main():
     # Keep ignored steps in the memory too, so they come back if you undo it
     memory[project.as_posix()] = steps_to_remember(ordered + [step for step in skipped if step.get("earlier")])
     MEMORY.write_text(json.dumps(memory, indent=2), encoding="utf-8")
-    fixed = sum(step.get("note", "").startswith("Corrected") for step in steps)
-    print(f"\n{len(steps)} steps saved in {output.name} "
+    fixed = sum(step.get("note", "").startswith("Corrected") for step in ordered)
+    print(f"\n{len(ordered)} steps saved in {output.name}, {len(later)} of them for later "
           f"(second check: {fixed} corrected, {len(removed)} removed)")
     if skipped or len(findings) < len(scan["findings"]):
         print(f"Ignored by you: {len(skipped)} AI steps, {len(scan['findings']) - len(findings)} scanner findings")

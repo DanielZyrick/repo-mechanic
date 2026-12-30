@@ -22,6 +22,25 @@ class ReadRoadmap(unittest.TestCase):
                          ("step1", "a.ts", "high", "medium"))
         self.assertEqual((step["what"], step["why"], step["done"]), ("do it", "it breaks", "it works"))
 
+    def test_later_steps_are_complete_and_come_last(self):
+        findings = [{"title": "No tests", "level": "medium", "where": "whole project"},
+                    {"title": "README is missing or empty", "level": "low", "where": "README.md"}]
+        text = ask_ai.write_roadmap("Shop", [make_step(1), make_step(2)], findings, [],
+                                    later=[make_step(3, [1], needs=[2]), make_step(4)])
+        project, steps, lists = make_page.read_roadmap(text)
+        self.assertEqual([(step["number"], step["later"]) for step in steps],
+                         [(1, False), (2, False), (3, True), (4, True)])
+        self.assertEqual((steps[2]["what"], steps[2]["first"]), ("do it", "step 2"))
+        self.assertEqual(text.count("No tests"), 1)  # it has a step now, so it is not in the list too
+        page = make_page.make_page(project, steps, lists, set(), "today")
+        self.assertEqual(page.count("<details"), 4)
+        self.assertLess(page.index('id="step-2"'), page.index("For later</h2>"))
+        self.assertLess(page.index("For later</h2>"), page.index('id="step-3"'))
+
+    def test_no_later_group_without_later_steps(self):
+        project, steps, lists = make_page.read_roadmap(make_roadmap(make_step(1)))
+        self.assertNotIn("For later</h2>", make_page.make_page(project, steps, lists, set(), "today"))
+
     def test_text_is_safe_in_the_page(self):
         project, steps, lists = make_page.read_roadmap(make_roadmap(make_step(1, title="<script>alert(1)</script>")))
         self.assertNotIn("<script>alert", make_page.make_page(project, steps, lists, set(), "today"))

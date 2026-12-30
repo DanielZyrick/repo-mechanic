@@ -78,17 +78,15 @@ class Join(FolderTest):
 
 
 class Roadmap(FolderTest):
-    def test_gone_and_later_steps_are_shown(self):
+    def test_gone_steps_are_shown(self):
         _, removed = ask_ai.apply_checks([earlier(5), make_step(6)], [say(5, "remove"), say(6, "remove")])
-        text = ask_ai.write_roadmap("p", [earlier(1)], [], [], removed, [make_step(12), make_step(13, [1])])
+        text = ask_ai.write_roadmap("p", [earlier(1)], [], [], removed)
         self.assertIn("## Gone since an earlier scan", text)
         self.assertIn("## Removed by the second check", text)
-        self.assertIn("- [high] step12 (`a.ts`)", text)
-        self.assertNotIn("step13", text)  # a scanner finding is already in the other list
         self.assertIn("earlier scan, **please check**", text)
         project, steps, lists = make_page.read_roadmap(text)
         page = make_page.make_page(project, steps, lists, set(), "today")
-        for part in ("to double-check", "Gone since", "step12"):
+        for part in ("to double-check", "Gone since"):
             self.assertIn(part, page)
 
 
@@ -133,6 +131,7 @@ class SeveralRuns(FolderTest):
 
     def test_steps_after_the_tenth_are_not_lost(self):
         text, saved, _ = self.scan([make_step(n, title=f"many{n}") for n in range(1, 13)], [])
-        self.assertIn("More from the AI", text)
-        self.assertIn("many12", text)
+        self.assertIn("## More steps, for later", text)
+        self.assertIn("## 12. many12", text)
+        self.assertEqual(text.count("What to do"), 12)  # with the full explanation
         self.assertEqual(len(saved), 12)

@@ -57,6 +57,11 @@ class TheCommand(IgnoreTest):
         self.assertIn("step2", self.ignore("undo", "1"))
         self.assertEqual(self.items(), [])
 
+    def test_a_step_for_later_can_be_ignored(self):
+        text = ask_ai.write_roadmap("proj", [make_step(1)], [], [], later=[make_step(2)])
+        self.write({"ROADMAP.md": text})
+        self.assertIn("step2", self.ignore("2", "fine"))
+
     def test_wrong_use_changes_nothing(self):
         self.save_scan([make_step(1)])
         for words in (["1"], ["1", "  "], ["x", "why"], ["9", "why"], ["-1", "why"], ["undo", "1"], ["1", "a", "b"]):

@@ -45,7 +45,7 @@ python main.py C:/path/to/your/project
 
 It takes about two to four minutes and asks Claude twice. The results are saved in this folder, not in your project. Each run replaces the old `findings.json`, `ROADMAP.md` and `roadmap.html`.
 
-Open `roadmap.html` in a browser. It lists the steps in order. Open a step to see a small diagram of today and after the fix. Problems that weren't in an earlier scan get a **New** sign.
+Open `roadmap.html` in a browser. It lists the 10 most important steps first, and then the ones that can wait. Open a step to see a small diagram of today and after the fix. Problems that weren't in an earlier scan get a **New** sign.
 
 You can also run the steps one at a time:
 

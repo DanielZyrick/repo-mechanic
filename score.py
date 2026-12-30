@@ -65,16 +65,16 @@ def scan_once(number):
 # ---------- Counting ----------
 
 def read_problems(text):
-    """Every problem in a roadmap: the steps, and the two "for later" lists."""
+    """Every problem in a roadmap: all steps, and the scanner findings that have no step."""
     _, steps, lists = read_roadmap(text)
     problems = [{"title": step["title"], "text": f"{step['title']} {step['why']} {step['what']}",
                  "files": [step["file"]], "ai_only": "please check" in step["source"]} for step in steps]
     for heading, items, _ in lists:
-        if not heading.startswith(("Also found", "More from the AI")):
+        if not heading.startswith("Also found"):
             continue  # the other lists hold problems that were removed or ignored
         for title, files in re.findall(r"^\[\w+\] (.+) \(`(.+)`\)$", "\n".join(items), re.M):
             problems.append({"title": title, "text": title, "files": [name.split(":")[0] for name in files.split(", ")],
-                             "ai_only": heading.startswith("More")})
+                             "ai_only": False})
     return problems
 
 
