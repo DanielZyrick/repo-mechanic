@@ -128,10 +128,11 @@ def ask_claude(prompt):
     return result.stdout
 
 
-def read_answer(answer):
-    """Turn the answer into a list of steps. The AI may add words around the JSON."""
+def read_answer(answer, parts):
+    """Turn the answer into data with these parts. The AI may add words around the JSON."""
     try:
-        return json.loads(answer[answer.index("{"):answer.rindex("}") + 1])["steps"]
+        data = json.loads(answer[answer.index("{"):answer.rindex("}") + 1])
+        return {part: data[part] for part in parts}
     except (ValueError, KeyError, TypeError):
         sys.exit(f"The AI's answer was not in the right shape. Please try again.\n\n{answer[:500]}")
 
@@ -244,7 +245,8 @@ def main():
     print(f"Secrets hidden: {hidden}\nWaiting for the answer. This can take a few minutes...")
 
     good = []
-    for number, step in enumerate(read_answer(ask_claude(INSTRUCTIONS + "\n" + material)), start=1):
+    answer = read_answer(ask_claude(INSTRUCTIONS + "\n" + material), ["steps"])
+    for number, step in enumerate(answer["steps"], start=1):
         mistake = find_mistake(step, file_names, len(findings))
         if mistake:
             print(f"[STEP REMOVED] {mistake}")

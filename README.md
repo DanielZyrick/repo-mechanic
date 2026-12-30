@@ -1,6 +1,6 @@
-# Roadmap tool
+# Repo Mechanic
 
-One command that scans a JavaScript or TypeScript project, asks AI to rank the problems, and writes a step-by-step `ROADMAP.md`.
+Scans a JavaScript or TypeScript project, asks AI to rank the problems, and writes a step-by-step `ROADMAP.md`. It can also write a README draft for the project.
 
 **The idea:** normal code finds the facts, AI ranks and explains them, and Python checks the AI's answer before saving it.
 
@@ -12,7 +12,7 @@ your project (read only)
    ask_ai.py  ->  ROADMAP.md       AI ranks them, Python checks the answer
 ```
 
-`main.py` runs both.
+`main.py` runs both. `write_docs.py` is separate and writes the README draft.
 
 ## Example step
 
@@ -50,6 +50,14 @@ python scan.py C:/path/to/your/project
 python ask_ai.py C:/path/to/your/project
 ```
 
+## Write a README draft
+
+```
+python write_docs.py C:/path/to/your/project
+```
+
+This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, setting names and API routes from the project. AI only writes the descriptions. A feature or route description is removed if it does not point to a real file. The short intro is not checked, so read the draft before you use it.
+
 ## What it looks for
 
 | Found by | Problems |
@@ -68,7 +76,8 @@ python ask_ai.py C:/path/to/your/project
 
 - The tool never changes your project.
 - It checks whether `.env` is in git by name only. It doesn't open it.
-- It sends the findings, the list of file names, the API routes, the login files and `prisma/schema.prisma` to Claude.
+- `ask_ai.py` sends the findings, the list of file names, the API routes, the login files and `prisma/schema.prisma` to Claude.
+- `write_docs.py` sends the pages, components, API files and `prisma/schema.prisma` to Claude.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
 - `findings.json` and `ROADMAP.md` describe weak spots in your project. Don't publish them before the problems are fixed.
 
@@ -85,3 +94,4 @@ python ask_ai.py C:/path/to/your/project
 | `main.py` | Runs everything with one command |
 | `scan.py` | Finds the problems and saves `findings.json` |
 | `ask_ai.py` | Hides secrets, asks the AI, checks the answer and writes `ROADMAP.md` |
+| `write_docs.py` | Collects facts, asks the AI for descriptions and writes `README_DRAFT.md` |
