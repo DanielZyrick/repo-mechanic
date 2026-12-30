@@ -10,9 +10,11 @@ your project (read only)
    scan.py    ->  findings.json    finds problems, no AI
       |
    ask_ai.py  ->  ROADMAP.md       AI ranks them, a second AI call looks for mistakes, Python checks both
+      |
+   make_page.py  ->  roadmap.html  draws the roadmap as a page with pictures, no AI
 ```
 
-`main.py` runs both. `write_docs.py` is separate and writes the README draft.
+`main.py` runs all three. `write_docs.py` is separate and writes the README draft.
 
 ## Example step
 
@@ -41,13 +43,16 @@ The project you scan must use git. The package check also needs a `package-lock.
 python main.py C:/path/to/your/project
 ```
 
-It takes about two to four minutes and asks Claude twice. The results are saved in this folder, not in your project. Each run replaces the old `findings.json` and `ROADMAP.md`.
+It takes about two to four minutes and asks Claude twice. The results are saved in this folder, not in your project. Each run replaces the old `findings.json`, `ROADMAP.md` and `roadmap.html`.
+
+Open `roadmap.html` in a browser. It lists the steps in order. Open a step to see a small diagram of today and after the fix. Problems that weren't in an earlier scan get a **New** sign.
 
 You can also run the steps one at a time:
 
 ```
 python scan.py C:/path/to/your/project
 python ask_ai.py C:/path/to/your/project
+python make_page.py
 ```
 
 ## Write a README draft
@@ -82,7 +87,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files, files with forms or API calls, and `prisma/schema.prisma` to Claude.
 - `write_docs.py` sends the pages, components, API routes, Server Actions and `prisma/schema.prisma` to Claude.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
-- `findings.json` and `ROADMAP.md` describe weak spots in your project. Don't publish them before the problems are fixed.
+- `findings.json`, `ROADMAP.md` and `roadmap.html` describe weak spots in your project. Don't publish them before the problems are fixed.
 
 ## Limits
 
@@ -91,6 +96,8 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - It can't tell which routes your `middleware.ts` or `proxy.ts` protects, so it asks you to check them.
 - The unsafe package check only works with npm, and the only database schema it reads is Prisma.
 - The AI can be wrong, even after the second check, and its wording and order change a little between runs.
+- The pictures in `roadmap.html` show the general type of problem, not your exact code. A step that fits no type gets no picture.
+- A problem can get a **New** sign by mistake if the AI links it to another file than before.
 - An empty result means "no known problems found". It doesn't mean the project is secure.
 
 ## Files
@@ -101,4 +108,5 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 | `scan.py` | Finds the problems and saves `findings.json` |
 | `nextjs.py` | Knows where routes, Server Actions and login checks are in a Next.js project. The other files use it |
 | `ask_ai.py` | Hides secrets, asks the AI, checks the answer and writes `ROADMAP.md` |
+| `make_page.py` | Turns `ROADMAP.md` into `roadmap.html` and marks new steps |
 | `write_docs.py` | Collects facts, asks the AI for descriptions and writes `README_DRAFT.md` |

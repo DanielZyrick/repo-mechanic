@@ -1,6 +1,8 @@
 # Results: they describe open security problems in the scanned project
 findings.json
 ROADMAP.md
+roadmap.html
+seen_steps.json
 README_DRAFT.md
 
 # My private notes, with the known problems in my test project
