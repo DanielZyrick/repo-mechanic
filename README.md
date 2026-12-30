@@ -55,6 +55,18 @@ python ask_ai.py C:/path/to/your/project
 python make_page.py
 ```
 
+## Ignore a step
+
+Some steps are not a problem for you. Give the number of the step and a reason:
+
+```
+python ignore.py C:/path/to/your/project 3 "This key is meant to be public"
+```
+
+From the next scan on, the step is no longer in the roadmap itself, but in the list "Ignored by you", with your reason. Use `python ignore.py C:/path/to/your/project` to see your list, and add `undo 1` to take number 1 off it.
+
+If in doubt, a step comes back. A scanner finding only stays hidden while its level, title and place are exactly the same. The second AI can recognize an ignored AI step when it has a new title, but only in the same file.
+
 ## Write a README draft
 
 ```
@@ -77,6 +89,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - A second AI call tries to prove each step wrong. It can correct a step or remove a false alarm. Every correction and removal is shown in the roadmap with the reason.
 - The AI doesn't find the same problems every time. So its steps are remembered in `memory.json`, and the second AI checks them again on the next run. A step never disappears without a word: it is kept, joined with a new step about the same problem, or listed as gone with the reason.
 - The second AI can't remove a problem the scanner found. It can only add its doubt.
+- Only you can ignore a problem, and you must give a reason. The AI can't add to that list.
 - The step for a leaked `.env` file is written by Python, because the right advice is always the same.
 - Python sorts the steps, not the AI: security first, then big impact, then small effort. If a step needs another one, that one comes first. Fixing the login always comes before adding login checks.
 - The AI runs with its built-in tools turned off, so it can't open or change your files.
@@ -87,8 +100,9 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - It checks whether `.env` is in git by name only. It doesn't open it.
 - `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files, files with forms or API calls, and `prisma/schema.prisma` to Claude.
 - `write_docs.py` sends the pages, components, API routes, Server Actions and `prisma/schema.prisma` to Claude.
+- The titles, files and explanations of the steps you ignored are sent too. Your reasons are not.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
-- `findings.json`, `ROADMAP.md`, `roadmap.html` and `memory.json` describe weak spots in your project. Don't publish them before the problems are fixed.
+- `findings.json`, `ROADMAP.md`, `roadmap.html`, `memory.json` and `ignored.json` describe weak spots in your project. Don't publish them before the problems are fixed.
 
 ## Limits
 
@@ -99,6 +113,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - The AI can be wrong, even after the second check, and its wording and order change a little between runs.
 - The pictures in `roadmap.html` show the general type of problem, not your exact code. A step that fits no type gets no picture.
 - A problem can get a **New** sign by mistake if the AI links it to another file than before.
+- If you ignore a step that joins several scanner findings, all of them are ignored. `ignore.py` shows which ones.
 - An empty result means "no known problems found". It doesn't mean the project is secure.
 
 ## Tests
@@ -118,4 +133,5 @@ Run this in the main folder. It takes a few seconds and needs git, but no intern
 | `nextjs.py` | Knows where routes, Server Actions and login checks are in a Next.js project. The other files use it |
 | `ask_ai.py` | Hides secrets, asks the AI, checks the answer and writes `ROADMAP.md` |
 | `make_page.py` | Turns `ROADMAP.md` into `roadmap.html` and marks new steps |
+| `ignore.py` | Saves the steps you don't see as a problem, with your reason |
 | `write_docs.py` | Collects facts, asks the AI for descriptions and writes `README_DRAFT.md` |

@@ -20,7 +20,8 @@ import tempfile
 from pathlib import Path
 
 import nextjs
-from scan import get_code_files, run
+from ignore import is_ignored, load_ignored
+from scan import get_code_files, load_saved, run
 
 HERE = Path(__file__).parent
 MEMORY = HERE / "memory.json"
@@ -105,18 +106,22 @@ Give one verdict per step:
   Two different problems in one file are not the same.
   If another step covers only a part of the earlier step, use "fix" instead: rewrite the earlier
   step, with a new title, so that only the part that is left stays in it.
+- "ignored": the developer already decided that this exact problem is fine. It is in the list
+  IGNORED BY THE DEVELOPER. Put its number from that list in "same_as". Another problem in the
+  same file, or the same kind of problem in another place, is not ignored. If you are not sure,
+  don't use this.
 
 Use simple English and short sentences. Don't write step numbers inside a text.
 Answer with JSON only, in this shape, with one item for every step:
 {"checks": [{
   "number": number of the step,
-  "verdict": "keep, fix, remove or same",
+  "verdict": "keep, fix, remove, same or ignored",
   "reason": "one short sentence: what was wrong, or why it is right",
   "title": "corrected text, only for fix",
   "what": "corrected text, only for fix",
   "why": "corrected text, only for fix",
   "done": "corrected text, only for fix",
-  "same_as": number of the other step, only for same,
+  "same_as": number of the other step, only for same. Number in the ignored list, only for ignored,
   "needs": [numbers of the steps that must be done before this one]
 }]}
 """
@@ -219,19 +224,6 @@ def find_mistake(step, file_names, finding_count):
     return None
 
 
-def load_memory():
-    """Read the AI's steps from earlier runs, for all projects."""
-    if not MEMORY.exists():
-        return {}
-    try:
-        memory = json.loads(MEMORY.read_text(encoding="utf-8"))
-    except ValueError:
-        memory = None
-    if not isinstance(memory, dict):
-        sys.exit("memory.json is damaged. Repair it, or delete it to start with an empty memory.")
-    return memory
-
-
 def recall_steps(old_steps, file_names, first_number):
     """Get the earlier steps ready for a new check. Returns them, and the ones whose file is gone."""
     steps, gone = [], []
@@ -253,19 +245,51 @@ def steps_to_remember(steps):
              for field in fields} for step in steps if not step["findings"]]
 
 
-def double_check(steps, material):
+def double_check(steps, material, ignored=()):
     """Ask Claude a second time, now to find mistakes in the steps. Returns its checks."""
     fields = ["number", *TEXT_FIELDS, "findings", "needs"]
     text = json.dumps([{**{field: step[field] for field in fields}, "earlier": step.get("earlier", False)}
                        for step in steps], indent=1)
-    prompt = f"{CHECK_INSTRUCTIONS}{SAFE_FIXES}\nSTEPS\n{text}\n\n{material}"
+    # The developer's reason stays private. The AI only needs to recognize the problem.
+    ignored_text = json.dumps([{"number": number, **{field: item[field] for field in ("title", "file", "why")}}
+                               for number, item in enumerate(ignored, start=1)], indent=1)
+    prompt = (f"{CHECK_INSTRUCTIONS}{SAFE_FIXES}\nSTEPS\n{text}\n\n"
+              f"IGNORED BY THE DEVELOPER\n{ignored_text}\n\n{material}")
     return read_answer(ask_claude(prompt), ["checks"])["checks"]
+
+
+def sort_checks(checks):
+    """The second AI's checks as {step number: check}, without the junk."""
+    if not isinstance(checks, list):
+        return {}
+    return {check["number"]: check for check in checks
+            if isinstance(check, dict) and isinstance(check.get("number"), int)}
+
+
+def skip_ignored(steps, ignored, checks=()):
+    """Take out the steps that the developer ignores. Returns the other steps, and the skipped ones."""
+    by_number = sort_checks(checks)
+    kept, skipped = [], []
+    for step in steps:
+        check = by_number.get(step["number"], {})
+        match = None
+        for number, item in enumerate(ignored, start=1):
+            same_words = item["title"] == step["title"]
+            ai_says_so = check.get("verdict") == "ignored" and check.get("same_as") == number
+            # The file must always be the same. The AI alone can't hide something in another file.
+            if item["file"] == step["file"] and (same_words or ai_says_so):
+                match = item
+        # Ignored scanner findings are already gone, so a step that still has one is about something else
+        if match and not step["findings"]:
+            skipped.append({**step, "ignored_title": match["title"]})
+        else:
+            kept.append(step)
+    return kept, skipped
 
 
 def apply_checks(steps, checks):
     """Python decides what the second AI may change. Returns the steps to keep and the removed ones."""
-    by_number = {check["number"]: check for check in checks if isinstance(check, dict)
-                 and isinstance(check.get("number"), int)} if isinstance(checks, list) else {}
+    by_number = sort_checks(checks)
     kept, removed = [], []
     for step in steps:
         check = by_number.get(step["number"], {})
@@ -398,7 +422,7 @@ def put_in_order(steps):
     return ordered
 
 
-def write_roadmap(project_name, steps, findings, not_checked, removed=(), later=()):
+def write_roadmap(project_name, steps, findings, not_checked, removed=(), later=(), ignored=()):
     """Build the text of ROADMAP.md."""
     lines = [f"# Roadmap for {project_name}", "",
              "A scanner found the facts. AI ranked and explained them, and a second AI checked the steps.",
@@ -450,9 +474,28 @@ def write_roadmap(project_name, steps, findings, not_checked, removed=(), later=
             lines += [f"## {heading}", "", intro, ""]
             lines += [f"- {fix_numbers(item['title'] + ': ' + item['reason'], new_number)}"
                       for item in items] + [""]
+    if ignored:
+        lines += ["## Ignored by you", "", "You decided that these are not a problem:", ""]
+        lines += [f"- {line}" for line in ignored] + [""]
     if not_checked:
         lines += ["## Not checked", ""] + [f"- {message}" for message in not_checked] + [""]
     return "\n".join(lines)
+
+
+def describe_ignored(ignored, all_findings, skipped):
+    """One line for each ignored step, so nothing is hidden without a trace."""
+    lines = []
+    for item in ignored:
+        line = f"{item['title']} (`{item['file']}`). Your reason: {item['reason']}"
+        others = sorted({step["title"] for step in skipped
+                         if step["ignored_title"] == item["title"] and step["file"] == item["file"]
+                         and step["title"] != item["title"]})
+        if others:
+            line += f" (This time the AI called it: {'; '.join(others)})"
+        if item["findings"] and not any(is_ignored(finding, [item]) for finding in all_findings):
+            line += " (The scanner no longer reports exactly this, so it hides no scanner finding now.)"
+        lines.append(line)
+    return lines
 
 
 def main():
@@ -460,14 +503,15 @@ def main():
         sys.exit("Use it like this: python ask_ai.py C:/path/to/your/project")
     project = Path(sys.argv[1]).resolve()
 
-    memory = load_memory()  # first, so a damaged file stops us before the slow AI calls
+    memory = load_saved(MEMORY)  # first, so a damaged file stops us before the slow AI calls
     findings_file = HERE / "findings.json"
     if not findings_file.exists():
         sys.exit("findings.json is missing. Run scan.py first.")
     scan = json.loads(findings_file.read_text(encoding="utf-8"))
     if scan["project"] != project.name:
         sys.exit(f"findings.json is about {scan['project']}. Run scan.py on {project.name} first.")
-    findings = scan["findings"]
+    ignored = load_ignored(project)
+    findings = [item for item in scan["findings"] if not is_ignored(item, ignored)]
 
     # quotepath=off keeps names with special letters readable
     file_names = (run(["git", "-c", "core.quotepath=off", "ls-files"], project) or "").splitlines()
@@ -500,24 +544,34 @@ def main():
     earlier, gone = recall_steps(memory.get(project.as_posix(), []), file_names, len(answer["steps"]) + 1)
     if earlier:
         print(f"Remembered {len(earlier)} steps from earlier scans.")
-    good += earlier
+    good, skipped = skip_ignored(good + earlier, ignored)
     removed = []
     if good:
         print("Asking a second time, to find mistakes in the steps...")
-        good, removed = apply_checks(good, double_check(good, material))
+        # The titles you ignored are sent too, so hide secrets in them as well
+        safe = [{field: hide_secrets(item[field])[0] if field in ("title", "why") else item[field]
+                 for field in item} for item in ignored]
+        checks = double_check(good, material, safe)
+        good, more = skip_ignored(good, ignored, checks)
+        skipped += more
+        good, removed = apply_checks(good, checks)
     removed += gone
     good = use_env_step(good, env_step)
     add_login_order(good, findings)
     ordered = put_in_order(good)
     steps, later = ordered[:MAX_STEPS], ordered[MAX_STEPS:]
     output = HERE / "ROADMAP.md"
-    output.write_text(write_roadmap(project.name, steps, findings, not_checked, removed, later),
+    output.write_text(write_roadmap(project.name, steps, findings, not_checked, removed, later,
+                                    describe_ignored(ignored, scan["findings"], skipped)),
                       encoding="utf-8")
-    memory[project.as_posix()] = steps_to_remember(ordered)
+    # Keep ignored steps in the memory too, so they come back if you undo it
+    memory[project.as_posix()] = steps_to_remember(ordered + [step for step in skipped if step.get("earlier")])
     MEMORY.write_text(json.dumps(memory, indent=2), encoding="utf-8")
     fixed = sum(step.get("note", "").startswith("Corrected") for step in steps)
     print(f"\n{len(steps)} steps saved in {output.name} "
           f"(second check: {fixed} corrected, {len(removed)} removed)")
+    if skipped or len(findings) < len(scan["findings"]):
+        print(f"Ignored by you: {len(skipped)} AI steps, {len(scan['findings']) - len(findings)} scanner findings")
 
 
 if __name__ == "__main__":

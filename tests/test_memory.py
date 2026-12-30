@@ -9,6 +9,7 @@ from unittest import mock
 
 import ask_ai
 import make_page
+import scan
 from tests.helpers import FolderTest, make_step, numbers
 
 
@@ -39,9 +40,8 @@ class Remember(FolderTest):
 
     def test_a_damaged_file_stops_the_program(self):
         self.write({"memory.json": "{oops"})
-        with mock.patch.object(ask_ai, "MEMORY", self.folder / "memory.json"):
-            with self.assertRaisesRegex(SystemExit, "damaged"):
-                ask_ai.load_memory()
+        with self.assertRaisesRegex(SystemExit, "memory.json is damaged"):
+            scan.load_saved(self.folder / "memory.json")
 
 
 class Join(FolderTest):

@@ -42,6 +42,19 @@ def run(command, folder):
     return result.stdout
 
 
+def load_saved(path):
+    """Read one of the tool's own files, like memory.json. It holds the data of all projects."""
+    if not path.exists():
+        return {}
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        saved = None
+    if not isinstance(saved, dict):
+        sys.exit(f"{path.name} is damaged. Repair it, or delete it to start with an empty one.")
+    return saved
+
+
 def get_code_files(project):
     """Collect every code file as {short path: its text}."""
     files = {}
