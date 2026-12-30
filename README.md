@@ -71,6 +71,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - A step with no scanner finding behind it is marked **please check**.
 - A second AI call tries to prove each step wrong. It can correct a step or remove a false alarm. Every correction and removal is shown in the roadmap with the reason.
 - The second AI can't remove a problem the scanner found. It can only add its doubt.
+- The step for a leaked `.env` file is written by Python, because the right advice is always the same.
 - Python sorts the steps, not the AI: security first, then big impact, then small effort. If a step needs another one, that one comes first. Fixing the login always comes before adding login checks.
 - The AI runs with its built-in tools turned off, so it can't open or change your files.
 
