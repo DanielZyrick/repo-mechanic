@@ -1,6 +1,6 @@
 # Repo Mechanic
 
-Scans a JavaScript or TypeScript project, asks AI to rank the problems, and writes a step-by-step `ROADMAP.md`. It can also write a README draft for the project.
+Scans a JavaScript or TypeScript project, asks AI to rank the problems, and writes a step-by-step `ROADMAP.md`. It can also write a test that shows a bug, and a README draft.
 
 **The idea:** normal code finds the facts, AI ranks and explains them, and Python checks the AI's answer before saving it.
 
@@ -14,7 +14,7 @@ your project (read only)
    make_page.py  ->  roadmap.html  draws the roadmap as a page with pictures, no AI
 ```
 
-`main.py` runs all three. `write_docs.py` is separate and writes the README draft.
+`main.py` runs all three. Two more commands are separate: `write_tests.py` writes a test for one step, and `write_docs.py` writes a README draft.
 
 ## Example step
 
@@ -67,6 +67,27 @@ From the next scan on, the step is no longer in the roadmap itself, but in the l
 
 If in doubt, a step comes back. A scanner finding only stays hidden while its level, title and place are exactly the same. The second AI can recognize an ignored AI step when it has a new title, but only in the same file.
 
+## Prove a bug with a test
+
+```
+python write_tests.py C:/path/to/your/project 5        AI writes a test for step 5. Nothing runs yet
+python write_tests.py C:/path/to/your/project 5 run    runs it, after you have read it
+```
+
+The test runs in a copy of your project without `.env` files, and with a temporary database on your computer. There are three possible results:
+
+| Result | Meaning |
+|---|---|
+| Bug probably proven | The normal case works, and the test for the bug fails |
+| Bug did not show up | All tests pass. The bug is fixed, was never real, or the test is too weak |
+| Test is broken | It says nothing about the bug. Run the first command again and the AI tries to repair it |
+
+After you fix the bug, use `run` again before you scan again, because a new scan can change the step numbers. The test should pass now.
+
+The tests are saved in `new_tests`. The first run downloads MongoDB (almost 1 GB) and installs your project's packages in the copy, so it can take several minutes. Later runs take less than a minute. You can delete `test_copies` at any time to free up space.
+
+This works for API routes in Next.js projects that use npm and Prisma with MongoDB.
+
 ## Write a README draft
 
 ```
@@ -99,10 +120,11 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - The tool never changes your project.
 - It checks whether `.env` is in git by name only. It doesn't open it.
 - `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files, files with forms or API calls, and `prisma/schema.prisma` to Claude.
+- `write_tests.py` sends the step, the API routes, the login files, the step's file and `prisma/schema.prisma` to Claude.
 - `write_docs.py` sends the pages, components, API routes, Server Actions and `prisma/schema.prisma` to Claude.
 - The titles, files and explanations of the steps you ignored are sent too. Your reasons are not.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
-- `findings.json`, `ROADMAP.md`, `roadmap.html`, `memory.json` and `ignored.json` describe weak spots in your project. Don't publish them before the problems are fixed.
+- `findings.json`, `ROADMAP.md`, `roadmap.html`, `memory.json`, `ignored.json` and `new_tests` describe weak spots in your project. Don't publish them before the problems are fixed.
 
 ## Limits
 
@@ -114,6 +136,9 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 - The pictures in `roadmap.html` show the general type of problem, not your exact code. A step that fits no type gets no picture.
 - A problem can get a **New** sign by mistake if the AI links it to another file than before.
 - If you ignore a step that joins several scanner findings, all of them are ignored. `ignore.py` shows which ones.
+- `write_tests.py` runs your project's own code. If a route calls another service with a key that is typed in the code, that call is real.
+- Python refuses a test that uses anything other than the test tools. That is a safety net, not a guarantee, so read a test before you run it.
+- A test can fail for the wrong reason. Read the message before you believe the result.
 - An empty result means "no known problems found". It doesn't mean the project is secure.
 
 ## Tests
@@ -151,4 +176,5 @@ This scans the shop 3 times at once and counts the bugs it found and the traps i
 | `make_page.py` | Turns `ROADMAP.md` into `roadmap.html` and marks new steps |
 | `ignore.py` | Saves the steps you don't see as a problem, with your reason |
 | `score.py` | Scans the made-up shop in `score_data` and counts the bugs it found |
+| `write_tests.py` | Lets the AI write a test for one step, runs it in a copy and explains the result |
 | `write_docs.py` | Collects facts, asks the AI for descriptions and writes `README_DRAFT.md` |

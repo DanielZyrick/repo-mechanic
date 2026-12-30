@@ -61,7 +61,8 @@ def is_ignored(finding, items):
     return any(get_fact(finding) in item["findings"] for item in items)
 
 
-def add(project, number, reason):
+def read_step(project, number):
+    """One step of ROADMAP.md. Stops if the roadmap is about another project."""
     roadmap = HERE / "ROADMAP.md"
     if not roadmap.exists():
         sys.exit("ROADMAP.md is missing. Run main.py first.")
@@ -71,6 +72,11 @@ def add(project, number, reason):
     step = next((step for step in steps if step["number"] == number), None)
     if step is None:
         sys.exit(f"ROADMAP.md has no step {number}.")
+    return step
+
+
+def add(project, number, reason):
+    step = read_step(project, number)
     items = load_ignored(project)
     if any((item["title"], item["file"]) == (step["title"], step["file"]) for item in items):
         sys.exit("This step is already on your list.")
