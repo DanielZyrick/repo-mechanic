@@ -162,11 +162,8 @@ def not_checked(project, files):
     if not is_nextjs(project):
         return ["API routes: this is not a Next.js project (no \"next\" in package.json), "
                 "so some routes may be missed"]
-    doors = find_doors(files)
-    messages = [f"{door['file']}: could not understand its exports" for door in doors
+    messages = [f"{door['file']}: could not understand its exports" for door in find_doors(files)
                 if not door["handlers"]]
-    if not doors:
-        messages.append("API routes: none found, so there was nothing to check for a login")
     if any("@trpc/server" in text for text in files.values()):
         messages.append("tRPC: the login checks of its procedures are not supported yet")
     return messages

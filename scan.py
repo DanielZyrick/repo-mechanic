@@ -70,6 +70,26 @@ def check_env_in_git(project, files):
     return found
 
 
+def describe_hidden_packages(project, hidden):
+    """One finding for the unsafe packages that your packages use. "hidden" is {name: npm info}."""
+    levels = [info["severity"] for info in hidden.values()]
+    worst = min(levels, key=ORDER.index)
+    counts = ", ".join(f"{levels.count(level)} {level}" for level in ORDER if level in levels)
+
+    # package-lock.json marks packages that are only used while developing with "dev": true
+    lock = json.loads((project / "package-lock.json").read_text(encoding="utf-8")).get("packages")
+    why = "Your packages use them, not you directly."
+    if lock:
+        live = [name for name, info in hidden.items()
+                if any(not lock.get(place, {}).get("dev") for place in info["nodes"])]
+        why += f" Used by the live app: {', '.join(live) or 'none'}."
+        if len(live) < len(hidden):
+            why += " The others are only used while developing."
+    if any(info["fixAvailable"] is True for info in hidden.values()):
+        why += " Run: npm audit fix"
+    return finding(worst, f"Unsafe packages used by your packages: {counts}", "package-lock.json", why)
+
+
 def check_packages(project, files):
     """Ask npm which packages have known security holes."""
     if not (project / "package-lock.json").exists():
@@ -79,10 +99,11 @@ def check_packages(project, files):
     if "vulnerabilities" not in report:
         raise RuntimeError("npm audit did not work (is npm installed? are you online?)")
 
-    found = []
+    found, hidden = [], {}
     for name, info in report["vulnerabilities"].items():
         if not info["isDirect"]:
-            continue  # only show packages that are in your own package.json
+            hidden[name] = info  # not in your own package.json, so they share one finding
+            continue
         fix = info["fixAvailable"]
         if isinstance(fix, dict):
             advice = f"Update {fix['name']} to {fix['version']}."
@@ -99,18 +120,20 @@ def check_packages(project, files):
             advice = f"Update eslint-config-next to {version}. It must always match next."
         found.append(finding(info["severity"], f"Unsafe package: {name}", "package.json", advice))
 
-    total = report["metadata"]["vulnerabilities"]["total"]
-    if total > len(found):
-        found.append(finding("info", f"{total} unsafe packages in total", "package-lock.json",
-                             "Many are used by your packages, not by you directly."))
+    if hidden:
+        found.append(describe_hidden_packages(project, hidden))
     return found
 
 
 def check_open_api(project, files):
     """Find API routes and Server Actions that change data but never check who is calling."""
     middleware = nextjs.find_login_middleware(files)
+    doors = nextjs.find_doors(files)
+    if not doors and nextjs.is_nextjs(project):
+        return [finding("info", "No API routes or Server Actions found", "whole project",
+                        "There was nothing to check for a login. Is that what you expect?")]
     found = []
-    for door in nextjs.find_doors(files):
+    for door in doors:
         unsafe = [h for h in door["handlers"] if h["changes"] is not False and not h["login"]]
         if not unsafe or nextjs.is_login_library(door):
             continue
