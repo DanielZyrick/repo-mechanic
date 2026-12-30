@@ -15,6 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import nextjs
 from scan import get_code_files, run
 
 HERE = Path(__file__).parent
@@ -83,13 +84,10 @@ def hide_secrets(text):
 
 
 def get_files_to_send(project):
-    """The API routes, login files and database schema: where most logic problems live."""
-    api_route = re.compile(r"(^|/)api/.*route\.(ts|js)$")
-    # Matches Login.tsx, login/page.tsx, lib/auth.ts and middleware.ts, but not Login/Header.tsx
-    login_file = re.compile(r"(^|/)(login|signin|sign-in|auth|middleware)[^/]*(/page)?\.(ts|js)x?$",
-                            re.IGNORECASE)
-    files = {name: text for name, text in get_code_files(project).items()
-             if api_route.search(name) or login_file.search(name)}
+    """API routes, Server Actions, login files and the schema: where most logic problems live."""
+    code = get_code_files(project)
+    wanted = {door["file"] for door in nextjs.find_doors(code)} | set(nextjs.find_login_files(code))
+    files = {name: text for name, text in code.items() if name in wanted}
     schema = project / "prisma" / "schema.prisma"
     if schema.exists():
         files["prisma/schema.prisma"] = schema.read_text(encoding="utf-8", errors="replace")

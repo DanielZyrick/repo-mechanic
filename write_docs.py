@@ -13,6 +13,7 @@ import re
 import sys
 from pathlib import Path
 
+import nextjs
 from ask_ai import ask_claude, hide_secrets, read_answer
 from scan import get_code_files
 
@@ -54,9 +55,12 @@ Answer with JSON only, in this shape:
 # ---------- Step 1: Python collects the facts ----------
 
 def get_files(project):
-    """Pages, components, API routes and the database schema."""
-    files = {name: text for name, text in get_code_files(project).items()
-             if name.endswith((".tsx", ".jsx")) or re.search(r"(^|/)api/.*\.(ts|js)$", name)}
+    """Pages, components, API routes, Server Actions and the database schema."""
+    code = get_code_files(project)
+    doors = {door["file"] for door in nextjs.find_doors(code)}
+    files = {name: text for name, text in code.items()
+             if name in doors or name.endswith((".tsx", ".jsx"))
+             or re.search(r"(^|/)(app|pages|components)/.*\.js$", name)}
     schema = project / "prisma" / "schema.prisma"
     if schema.exists():
         files["prisma/schema.prisma"] = schema.read_text(encoding="utf-8", errors="replace")
@@ -79,15 +83,9 @@ def get_setting_names(files):
 
 
 def get_routes(files):
-    """Find Next.js API routes: {file: (methods, address)}."""
-    routes = {}
-    for name, text in files.items():
-        match = re.search(r"^(?:src/)?app/(.*api/.*)/route\.(ts|js)$", name)
-        if match:
-            methods = re.findall(
-                r"export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b", text)
-            routes[name] = (", ".join(methods), "/" + match.group(1))
-    return routes
+    """The API routes: {file: (methods, address)}."""
+    return {door["file"]: (", ".join(h["name"] for h in door["handlers"]), door["address"])
+            for door in nextjs.find_doors(files) if door["kind"] == "route"}
 
 
 def get_package_manager(project):

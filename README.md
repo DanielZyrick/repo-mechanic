@@ -62,7 +62,7 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 
 | Found by | Problems |
 |---|---|
-| Scanner | `.env` files saved in git, unsafe npm packages, API routes with no login check, passwords in code, copied files, missing tests or README, leftover `console.log` |
+| Scanner | `.env` files saved in git, unsafe npm packages, API routes and Server Actions with no login check, passwords in code, copied files, missing tests or README, leftover `console.log` |
 | AI | Logic problems in the API routes, login files and Prisma schema, such as double booking |
 
 ## Why you don't have to trust the AI blindly
@@ -76,14 +76,17 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 
 - The tool never changes your project.
 - It checks whether `.env` is in git by name only. It doesn't open it.
-- `ask_ai.py` sends the findings, the list of file names, the API routes, the login files and `prisma/schema.prisma` to Claude.
-- `write_docs.py` sends the pages, components, API files and `prisma/schema.prisma` to Claude.
+- `ask_ai.py` sends the findings, the list of file names, the API routes, Server Actions, login files and `prisma/schema.prisma` to Claude.
+- `write_docs.py` sends the pages, components, API routes, Server Actions and `prisma/schema.prisma` to Claude.
 - Common types of passwords and keys are replaced with `[HIDDEN]` first. This can't catch every kind.
 - `findings.json` and `ROADMAP.md` describe weak spots in your project. Don't publish them before the problems are fixed.
 
 ## Limits
 
-- The logic check fits Next.js projects best, because it looks for API `route` files and a Prisma schema.
+- It is made for Next.js. It understands the App Router, `pages/api` and Server Actions. In other projects it can miss routes, and it says so under "Not checked".
+- Login checks are found by common names, like `getServerSession`, `auth()` or `requireAdmin()`. A check with an unusual name is missed, so a route can be reported by mistake.
+- It can't tell which routes your `middleware.ts` or `proxy.ts` protects, so it asks you to check them.
+- The unsafe package check only works with npm, and the only database schema it reads is Prisma.
 - The AI can be wrong, and its wording and order change a little between runs.
 - An empty result means "no known problems found". It doesn't mean the project is secure.
 
@@ -93,5 +96,6 @@ This saves `README_DRAFT.md` in this folder. Python takes the commands, tech, se
 |---|---|
 | `main.py` | Runs everything with one command |
 | `scan.py` | Finds the problems and saves `findings.json` |
+| `nextjs.py` | Knows where routes, Server Actions and login checks are in a Next.js project. The other files use it |
 | `ask_ai.py` | Hides secrets, asks the AI, checks the answer and writes `ROADMAP.md` |
 | `write_docs.py` | Collects facts, asks the AI for descriptions and writes `README_DRAFT.md` |

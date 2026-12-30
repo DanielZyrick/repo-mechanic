@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import nextjs
+
 SKIP_FOLDERS = {"node_modules", ".git", ".next", "out", "build", "dist", "coverage"}
 CODE_TYPES = {".ts", ".tsx", ".js", ".jsx", ".mjs"}
 
@@ -105,19 +107,26 @@ def check_packages(project, files):
 
 
 def check_open_api(project, files):
-    """Find API routes that change data but never check who is calling."""
-    login_words = re.compile(r"getServerSession|getToken|\bauth\(|verifyToken|currentUser")
-    for name in ("middleware.ts", "middleware.js", "src/middleware.ts", "src/middleware.js"):
-        if login_words.search(files.get(name, "")) or "next-auth" in files.get(name, ""):
-            return []  # logins may be checked there instead
+    """Find API routes and Server Actions that change data but never check who is calling."""
+    middleware = nextjs.find_login_middleware(files)
     found = []
-    for name, text in files.items():
-        if not re.search(r"(^|/)api/.*route\.(ts|js)$", name):
+    for door in nextjs.find_doors(files):
+        unsafe = [h for h in door["handlers"] if h["changes"] is not False and not h["login"]]
+        if not unsafe or nextjs.is_login_library(door):
             continue
-        methods = re.findall(r"export\s+(?:async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b", text)
-        if methods and not login_words.search(text):
-            found.append(finding("high", f"{'/'.join(methods)} has no login check", name,
-                                 "Anyone on the internet can call this and change your data."))
+        names = "/".join(h["name"] for h in unsafe)
+        title = f"{names} has no login check"
+        if door["kind"] == "action":
+            title = f"Server Action has no login check: {names}"
+
+        level, why = "high", "Anyone on the internet can call this and change your data."
+        if nextjs.is_open_on_purpose(door["address"] or names):
+            level, why = "info", "This may be on purpose, like a login or webhook. Please check."
+        elif middleware:
+            level, why = "medium", f"{middleware} may protect this, but we can't tell. Please check."
+        elif not any(h["changes"] for h in unsafe):
+            level, why = "medium", "We can't tell if this changes data. Please check."
+        found.append(finding(level, title, door["file"], why))
     return found
 
 
@@ -183,8 +192,10 @@ def main():
         sys.exit("Use it like this: python scan.py C:\\path\\to\\your\\project")
     project = Path(sys.argv[1]).resolve()
     files = get_code_files(project)
+    if not files:
+        sys.exit("No JavaScript or TypeScript files found. This tool can't check other languages.")
 
-    findings, skipped = [], []
+    findings, skipped = [], nextjs.not_checked(project, files)
     for check in CHECKS:
         try:
             findings += check(project, files)
